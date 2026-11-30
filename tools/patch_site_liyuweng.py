@@ -198,9 +198,12 @@ def main():
     cats = dict(meta['cats']['cats'])
     assert cats['清诗'] == 64425
     meta['cats']['cats'] = [[k, v + 2 if k == '清诗' else v] for k, v in meta['cats']['cats']]
+    # /about 取 cats.total（不是 cats 各项的和），不更新会与首页（colls 的和）自相矛盾
+    meta['cats']['total'] = sum(v for _, v in meta['cats']['cats'])
     meta['built'] = TODAY
     assert sum(c['count'] for c in meta['colls']) == 785949
     assert sum(v for _, v in meta['cats']['cats']) == 785949
+    assert meta['cats']['total'] == 785949
     dump('meta.json', meta)
 
     # 6. pop.json：db 朝代字节（b 热度不动，新诗为 0）
