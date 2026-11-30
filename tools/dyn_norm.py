@@ -88,7 +88,9 @@ def normalize_works(rows, apply_override=True):
     apply_override=False 时只算规则结果（用于重新生成覆盖表）。"""
     byname = {}
     for r in rows:
-        g, d, n = gn(r[0]), ndyn(r[1]), r[-1]
+        # tq.q 返回的值是字符串（Turso pipeline 的 value 全是 str），先转 int，
+        # 否则 Counter()[d] += n 会报 TypeError（2026-11-30 apply 在 rebuild_authors 崩过）
+        g, d, n = gn(r[0]), ndyn(r[1]), int(r[-1])
         if d not in GENERIC:
             byname.setdefault(g, Counter())[d] += n
     fix = author_fix(byname)
@@ -109,7 +111,7 @@ def normalize_works(rows, apply_override=True):
     out = Counter()
     mapping = {}
     for r in rows:
-        g, d, n = gn(r[0]), ndyn(r[1]), r[-1]
+        g, d, n = gn(r[0]), ndyn(r[1]), int(r[-1])  # 同上：tq.q 的值是 str，先转 int
         if d in GENERIC and byname.get(g):
             d = byname[g].most_common(1)[0][0]
         if (g, d) in fix:

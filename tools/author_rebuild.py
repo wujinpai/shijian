@@ -17,6 +17,14 @@ BATCH = 50
 def rebuild_authors(q, run, log=print):
     works = q('SELECT author, dynasty, era, author_id, count(*) AS n FROM works GROUP BY author, dynasty, era, author_id')
     authors = q('SELECT id, name, dynasty, era, intro, works FROM authors ORDER BY id')
+    # tq.q 的值全是 str（Turso pipeline 的 value 全是 str），先转 int：
+    # 否则 max_id+1 崩、-works 崩、str/int 比较恒不等、校验的 '0' 恒真（2026-11-30 连崩三次）
+    for r in works:
+        r['author_id'] = int(r['author_id'])
+        r['n'] = int(r['n'])
+    for r in authors:
+        r['id'] = int(r['id'])
+        r['works'] = int(r['works'])
     cur = {r['id']: r for r in authors}
     max_id = max(cur) if cur else 0
 
@@ -100,11 +108,11 @@ def rebuild_authors(q, run, log=print):
         ch = dele[i:i + 400]
         run([(f"DELETE FROM authors WHERE id IN ({','.join('?' * len(ch))})", ch)])
     run([("UPDATE meta SET v=(SELECT count(*) FROM authors) WHERE k='authors'", [])])
-    # 4. 校验
-    n = q('SELECT count(*) AS n FROM authors')[0]['n']
-    bad = q('SELECT count(*) AS n FROM works w LEFT JOIN authors a ON a.id = w.author_id WHERE a.id IS NULL')[0]['n']
-    badw = q('SELECT count(*) AS n FROM authors a WHERE a.works != (SELECT count(*) FROM works w WHERE w.author_id = a.id)')[0]['n']
-    n0 = q('SELECT count(*) AS n FROM authors WHERE works = 0')[0]['n']
+    # 4. 校验（count(*) 也是 str，转 int 再判，否则 '0' 恒真会误报失败）
+    n = int(q('SELECT count(*) AS n FROM authors')[0]['n'])
+    bad = int(q('SELECT count(*) AS n FROM works w LEFT JOIN authors a ON a.id = w.author_id WHERE a.id IS NULL')[0]['n'])
+    badw = int(q('SELECT count(*) AS n FROM authors a WHERE a.works != (SELECT count(*) FROM works w WHERE w.author_id = a.id)')[0]['n'])
+    n0 = int(q('SELECT count(*) AS n FROM authors WHERE works = 0')[0]['n'])
     log(f'[authors] verify: authors={n} missing_author={bad} wrong_works={badw} works0={n0}', flush=True)
     if bad or badw or n0:
         raise RuntimeError('author rebuild verification failed')

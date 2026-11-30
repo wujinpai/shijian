@@ -91,7 +91,22 @@ def main():
       kind TEXT, book TEXT, chapter TEXT, section TEXT, rhythmic TEXT, source TEXT, content TEXT NOT NULL, notes TEXT, famous INTEGER DEFAULT 0);
     CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT);
     ''')
-    famous = {(x['title'], x['author']) for x in json.load(open(f'{SRC}/名篇索引/唐诗三百首.json'))}
+    from opencc import OpenCC
+    _cc = OpenCC('t2s')
+    # 名篇索引是繁体，仓库是简体：先转简再比对，否则 320 首只命中 28 首。
+    # 再放宽一档：仓库题名常带前缀/分组后缀（辋川集 鹿柴、乐游原/登乐游原、新嫁娘词三首 一），
+    # 同作者下按去空格·后的相等/前后缀匹配，320 首能命中 256 首。
+    _famous = {}
+    for _x in json.load(open(f'{SRC}/名篇索引/唐诗三百首.json')):
+        _famous.setdefault(_cc.convert(_x['author']), []).append(_cc.convert(_x['title']))
+
+    def _is_famous(_title, _author):
+        _nt = (_title or '').replace(' ', '').replace('·', '')
+        for _t in _famous.get(_author, []):
+            _n = _t.replace(' ', '').replace('·', '')
+            if _nt == _n or _nt.endswith(_n) or _n.endswith(_nt) or _nt.startswith(_n):
+                return True
+        return False
     aid = 0; wid = 0; A = []; W = []; F = []; AK = {}; SEEN = {}; dups = 0
     for d in dirs():
         era = next((e for e in ERAS if d.startswith(e)), d)
@@ -135,7 +150,7 @@ def main():
                 ann = [a for a in (w.get('annotations') or []) if a]
                 W.append([wid, w.get('title', ''), cur[0], name, j.get('dynasty', era), era, kind, None, w.get('chapter'), w.get('section'),
                           w.get('rhythmic'), None, body, json.dumps(ann, ensure_ascii=False) if ann else None,
-                          1 if (w.get('title'), name) in famous else 0])
+                          1 if _is_famous(w.get('title', ''), name) else 0])
                 F.append((wid, grams(w.get('title', '')), grams(body)))
             cur[5] = n
     # v45 逐首朝代覆盖：重建时不把已修正的朝代改回去（见 tools/poem_dyn_override.py）。

@@ -24,7 +24,20 @@ RW = os.environ['REPO_READ']
 PL = B + '/consist/api_sync_plan.json'
 
 def repo_rows():
-    famous = {(x['title'], x['author']) for x in json.load(open(f'{RW}/名篇索引/唐诗三百首.json'))}
+    # 名篇索引是繁体，仓库是简体：先转简再比对，否则 320 首只命中 28 首（cc 来自 canon_lib）。
+    # 再放宽一档：仓库题名常带前缀/分组后缀（辋川集 鹿柴、乐游原/登乐游原、新嫁娘词三首 一），
+    # 同作者下按去空格·后的相等/前后缀匹配，320 首能命中 256 首。
+    _famous = {}
+    for _x in json.load(open(f'{RW}/名篇索引/唐诗三百首.json')):
+        _famous.setdefault(cc.convert(_x['author']), []).append(cc.convert(_x['title']))
+
+    def _is_famous(_title, _author):
+        _nt = (_title or '').replace(' ', '').replace('·', '')
+        for _t in _famous.get(_author, []):
+            _n = _t.replace(' ', '').replace('·', '')
+            if _nt == _n or _nt.endswith(_n) or _n.endswith(_nt) or _nt.startswith(_n):
+                return True
+        return False
     out = []
     for f in repo_files():
         d = os.path.basename(os.path.dirname(f)); era = next((e for e in ERAS if d.startswith(e)), d); kind = KIND.get(d[len(era):], '诗')
@@ -45,7 +58,7 @@ def repo_rows():
             ann = [a for a in (w.get('annotations') or []) if a]
             out.append(dict(title=w.get('title', ''), author=name, dynasty=j.get('dynasty', era), era=era, kind=kind, book=None, chapter=w.get('chapter'),
                             section=w.get('section'), rhythmic=w.get('rhythmic'), source=None, content=body,
-                            notes=json.dumps(ann, ensure_ascii=False) if ann else None, famous=1 if (w.get('title'), name) in famous else 0, desc=j.get('author_desc')))
+                            notes=json.dumps(ann, ensure_ascii=False) if ann else None, famous=1 if _is_famous(w.get('title', ''), name) else 0, desc=j.get('author_desc')))
     # v45 逐首朝代覆盖：下次同步/重建时不把已修正的朝代改回去（见 tools/poem_dyn_override.py）。
     from poem_dyn_override import apply_override
     for r in out:
@@ -160,7 +173,7 @@ def apply():
                        ("INSERT INTO works_fts(rowid, title, body) SELECT id, title, body FROM works_grams WHERE id=?", [i])]
         return out
     if not run_chunks('upd', P['upd'], mk_upd, 80): return
-    base = 884767  # v34 时 API 最大 id；新篇从其后编号（可重跑）
+    base = int(tq.q('select max(id) m from works')[0]['m'])  # 新篇从当前最大 id 后编号；写死 884767 在 2026-11-30 撞了已有 id，覆掉了 11 首旧诗
     def mk_ins(x):
         n, k = x; r = Rr[k]; nid = base + 1 + n
         return [fts_del(nid), ('INSERT OR REPLACE INTO works(id, ' + COLS + ') VALUES (?' + ',?' * 14 + ')', [nid] + vals(r)),
