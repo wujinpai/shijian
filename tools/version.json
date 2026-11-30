@@ -1,8 +1,8 @@
 {
- "_comment": "版本号集中管理（v43）：以前 DV/SHELL/DATA/app.js/app.css/meta.json 各自散落在 4 个文件里手工 sed，漏 bump 即导致用户 7 天旧数据。改版时先 python3 tools/bump.py --inc，再由 bump.py 写回各文件。",
- "appcss": 20,
- "appjs": 43,
- "data": 22,
- "dv": 22,
- "shell": 44
+  "_comment": "\u7248\u672c\u53f7\u96c6\u4e2d\u7ba1\u7406\uff08v43\uff09\uff1a\u4ee5\u524d DV/SHELL/DATA/app.js/app.css/meta.json \u5404\u81ea\u6563\u843d\u5728 4 \u4e2a\u6587\u4ef6\u91cc\u624b\u5de5 sed\uff0c\u6f0f bump \u5373\u5bfc\u81f4\u7528\u6237 7 \u5929\u65e7\u6570\u636e\u3002\u6539\u7248\u65f6\u5148 python3 tools/bump.py --inc\uff0c\u518d\u7531 bump.py \u5199\u56de\u5404\u6587\u4ef6\u3002",
+  "appcss": 20,
+  "appjs": 43,
+  "data": 23,
+  "dv": 23,
+  "shell": 44
 }

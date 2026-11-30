@@ -2,11 +2,15 @@
 # 诗笺部署（v43 起的标准脚本，取代 v36_site.sh）。
 # 流程：版本应用 → sitemap 生成 → 压缩 app.js/app.css（尽力而为，失败不阻断）
 #      → 打包（zip 在仓库内 .deploy-tmp/，/tmp 只有 512MB 装不下）→ Makers 部署（失败即退出，不吞错）→ 清 CDN 缓存。
-# 用法：EDGEONE_API_TOKEN=xxx bash tools/deploy.sh
+# 用法：bash tools/deploy.sh（token 从安全存储取；也可 EDGEONE_API_TOKEN=xxx bash tools/deploy.sh 临时指定）
 #   发新版前先跑 python3 tools/bump.py --inc 升版本号；只改文案/修 bug 可直接部署。
 set -e
 cd "$(dirname "$0")/.."
 export EDGEONE_PAGES_API_REGION=china
+if [ -z "$EDGEONE_API_TOKEN" ]; then
+  EDGEONE_API_TOKEN="$(python3 tools/edgeone_token.py)"
+  export EDGEONE_API_TOKEN
+fi
 echo "== versions $(date +%T)"; python3 tools/bump.py
 echo "== sitemap $(date +%T)"; python3 tools/sitemap.py
 WORK="$PWD/.deploy-tmp"; mkdir -p "$WORK/site"

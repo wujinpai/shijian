@@ -118,6 +118,9 @@ def plan():
     print('keep', len(keep), 'update', len(upd), 'drop dup', len(drop), 'drop gone', len(gone), 'insert', len(new), flush=True)
     for i in gone[:15]: print('GONE', i, Ai[i][2], Ai[i][1], nz(Ai[i][5])[:16])
     json.dump({'upd': upd, 'drop': drop, 'gone': gone, 'new': new, 'n_repo': len(Rr)}, open(PL, 'w'))
+    # 新 plan 使旧进度失效：apply 按 PROG 里的 chunk 数跳过已跑块；若旧 upd=7 而新 plan 只有 1 块，
+    # apply 会整段跳过却仍打印 done（2026-11-30 床床修复第一次 apply 即因此空转）。新 plan 必须清零进度。
+    json.dump({'del': 0, 'upd': 0, 'ins': 0, 'fin': 0, 'del2': 0}, open(B + '/consist/api_sync_progress.json', 'w'))
 
 def apply():
     # 可续跑：按阶段分块，进度记在 PROG；每次最多跑 ~1000 秒
